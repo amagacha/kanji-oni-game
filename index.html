@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>漢字鬼ごっこ</title>
+
+<style>
+body{margin:0;font-family:sans-serif;}
+
+.screen{display:none;}
+.active{display:flex;}
+
+#home,#gradeSelect,#levelSelect{
+  height:100vh;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+}
+
+button{
+  padding:12px 20px;
+  margin:10px;
+  border:none;
+  border-radius:20px;
+  background:#4caf50;
+  color:white;
+  font-size:16px;
+  pointer-events:auto;
+  z-index:9999;
+}
+
+/* ゲーム */
+#game{
+  position:relative;
+  width:100vw;
+  height:100vh;
+  background:#e0f7fa;
+  overflow:hidden;
+}
+
+.player{
+  position:absolute;
+  width:40px;height:40px;
+  background:red;border-radius:50%;
+}
+
+.enemy{
+  position:absolute;
+  width:40px;height:40px;
+  background:white;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;
+}
+
+.epic{
+  background:gold;
+  box-shadow:0 0 15px gold,0 0 30px orange;
+  animation:epicGlow 1s infinite alternate;
+}
+@keyframes epicGlow{
+  from{transform:scale(1);}
+  to{transform:scale(1.2);}
+}
+
+/* UI */
+#ui{
+  position:absolute;
+  top:10px;left:10px;
+  background:white;
+  padding:10px;
+  border-radius:10px;
+}
+
+/* スティック */
+#stick{
+  position:absolute;
+  bottom:20px;left:20px;
+  width:100px;height:100px;
+  background:rgba(0,0,0,0.2);
+  border-radius:50%;
+}
+#stickInner{
+  position:absolute;
+  width:40px;height:40px;
+  background:black;border-radius:50%;
+  left:30px;top:30px;
+}
+
+/* 図鑑 */
+#zukanScreen{padding:20px;}
+.card{
+  display:inline-block;
+  margin:10px;
+  padding:10px;
+  border-radius:15px;
+  background:white;
+}
+.epicCard{background:gold;}
+</style>
+</head>
+
+<body>
+
+<!-- ホーム -->
+<div id="home" class="screen active">
+  <h1>漢字鬼ごっこ</h1>
+  <button onclick="goGrade()">ゲーム開始</button>
+  <button onclick="showZukan()">図鑑</button>
+</div>
+
+<!-- 学年 -->
+<div id="gradeSelect" class="screen">
+  <h2>学年選択</h2>
+  <div id="gradeBtns"></div>
+</div>
+
+<!-- レベル -->
+<div id="levelSelect" class="screen">
+  <h2>レベル選択</h2>
+  <button id="lv1">Lv1（ゆっくり）</button>
+  <button id="lv2">Lv2（ふつう）</button>
+  <button id="lv3">Lv3（鬼）</button>
+</div>
+
+<!-- ゲーム -->
+<div id="game" class="screen">
+  <div id="ui">
+    🎯<span id="score">0</span><br>
+    👉<span id="target"></span><br>
+    <button onclick="backHome()">戻る</button>
+  </div>
+
+  <div id="player" class="player"></div>
+
+  <div id="stick">
+    <div id="stickInner"></div>
+  </div>
+</div>
+
+<!-- 図鑑 -->
+<div id="zukanScreen" class="screen">
+  <h2>図鑑</h2>
+  <button onclick="backHome()">戻る</button>
+  <div id="zukan"></div>
+</div>
+
+<script>
+
+// ===== 画面切替 =====
+function show(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+
+  // ★これが重要（毎回ボタン復活）
+  if(id === "levelSelect"){
+    setLevelButtons();
+  }
+}
+
+// ===== レベルボタン設定 =====
+function setLevelButtons(){
+  document.getElementById("lv1").onclick = ()=>startGame(1);
+  document.getElementById("lv2").onclick = ()=>startGame(2);
+  document.getElementById("lv3").onclick = ()=>startGame(3);
+}
+
+// ===== 学年選択 =====
+function goGrade(){
+  let el=document.getElementById("gradeBtns");
+  el.innerHTML="";
+  for(let i=1;i<=6;i++){
+    el.innerHTML+=`<button onclick="selectGrade(${i})">小${i}</button>`;
+  }
+  show("gradeSelect");
+}
+
+let grade=1;
+function selectGrade(g){
+  grade=g;
+  show("levelSelect");
+}
+
+// ===== ゲーム変数 =====
+let kanjiData=[];
+let enemies=[];
+let px=200,py=200,dx=0,dy=0;
+let target="";
+let score=0;
+
+let speed=2;
+let enemyCount=5;
+
+// ===== ゲーム開始 =====
+function startGame(level){
+
+  if(level===1){
+    speed=2;
+    enemyCount=4;
+  }
+  if(level===2){
+    speed=3;
+    enemyCount=6;
+  }
+  if(level===3){
+    speed=4;
+    enemyCount=8;
+  }
+
+  fetch(`grade${grade}.json`)
+  .then(r=>r.json())
+  .then(d=>{
+    kanjiData=d;
+    show("game");
+    init();
+  });
+}
+
+// ===== 出現 =====
+function rand(){
+  return kanjiData[Math.floor(Math.random()*kanjiData.length)];
+}
+
+function spawn(){
+  enemies.forEach(e=>e.remove());
+  enemies=[];
+
+  for(let i=0;i<enemyCount;i++){
+    let k=rand();
+    let e=document.createElement("div");
+
+    e.classList.add("enemy");
+    if(k.s>=12) e.classList.add("epic");
+
+    e.textContent=k.k;
+
+    e.x=Math.random()*innerWidth;
+    e.y=Math.random()*innerHeight;
+    e.data=k;
+
+    game.appendChild(e);
+    enemies.push(e);
+  }
+
+  target=enemies[Math.floor(Math.random()*enemies.length)].data.k;
+  document.getElementById("target").textContent=target;
+}
+
+// ===== 操作 =====
+stick.ontouchmove=e=>{
+  let t=e.touches[0];
+  let r=stick.getBoundingClientRect();
+  let x=t.clientX-r.left-50;
+  let y=t.clientY-r.top-50;
+  dx=x/10; dy=y/10;
+};
+stick.ontouchend=()=>{dx=0;dy=0;};
+
+// ===== 図鑑 =====
+function save(k){
+  let z=JSON.parse(localStorage.getItem("zukan")||"[]");
+  if(!z.find(x=>x.k===k.k)){
+    z.push(k);
+    localStorage.setItem("zukan",JSON.stringify(z));
+  }
+}
+
+function showZukan(){
+  let z=JSON.parse(localStorage.getItem("zukan")||"[]");
+  let el=document.getElementById("zukan");
+  el.innerHTML="";
+  z.forEach(d=>{
+    el.innerHTML+=`
+      <div class="card ${d.s>=12?"epicCard":""}">
+        ${d.k} ${d.s}画
+      </div>`;
+  });
+  show("zukanScreen");
+}
+
+// ===== ループ =====
+function loop(){
+  px+=dx;py+=dy;
+
+  player.style.left=px+"px";
+  player.style.top=py+"px";
+
+  enemies.forEach(e=>{
+    let vx=e.x-px;
+    let vy=e.y-py;
+    let d=Math.sqrt(vx*vx+vy*vy);
+
+    let sp = speed;
+
+    if(e.data.s>=12){
+      sp += 1.2;
+    }
+
+    e.x+=vx/d*sp;
+    e.y+=vy/d*sp;
+
+    e.style.left=e.x+"px";
+    e.style.top=e.y+"px";
+
+    if(d<40){
+      if(e.data.k===target){
+        score++;
+        document.getElementById("score").textContent=score;
+        save(e.data);
+        spawn();
+      }
+    }
+  });
+
+  requestAnimationFrame(loop);
+}
+
+// ===== 初期化 =====
+function init(){
+  spawn();
+  loop();
+}
+
+function backHome(){
+  location.reload();
+}
+
+</script>
+</body>
+</html>
