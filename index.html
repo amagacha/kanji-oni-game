@@ -25,12 +25,8 @@ button{
   border-radius:20px;
   background:#4caf50;
   color:white;
-  font-size:16px;
-  pointer-events:auto;
-  z-index:9999;
 }
 
-/* ゲーム */
 #game{
   position:relative;
   width:100vw;
@@ -50,20 +46,13 @@ button{
   width:40px;height:40px;
   background:white;border-radius:50%;
   display:flex;align-items:center;justify-content:center;
-  font-size:20px;
 }
 
 .epic{
   background:gold;
-  box-shadow:0 0 15px gold,0 0 30px orange;
-  animation:epicGlow 1s infinite alternate;
-}
-@keyframes epicGlow{
-  from{transform:scale(1);}
-  to{transform:scale(1.2);}
+  box-shadow:0 0 15px gold;
 }
 
-/* UI */
 #ui{
   position:absolute;
   top:10px;left:10px;
@@ -72,7 +61,6 @@ button{
   border-radius:10px;
 }
 
-/* スティック */
 #stick{
   position:absolute;
   bottom:20px;left:20px;
@@ -86,49 +74,32 @@ button{
   background:black;border-radius:50%;
   left:30px;top:30px;
 }
-
-/* 図鑑 */
-#zukanScreen{padding:20px;}
-.card{
-  display:inline-block;
-  margin:10px;
-  padding:10px;
-  border-radius:15px;
-  background:white;
-}
-.epicCard{background:gold;}
 </style>
 </head>
 
 <body>
 
-<!-- ホーム -->
 <div id="home" class="screen active">
   <h1>漢字鬼ごっこ</h1>
-  <button onclick="goGrade()">ゲーム開始</button>
-  <button onclick="showZukan()">図鑑</button>
+  <button onclick="goGrade()">スタート</button>
 </div>
 
-<!-- 学年 -->
 <div id="gradeSelect" class="screen">
-  <h2>学年選択</h2>
+  <h2>学年</h2>
   <div id="gradeBtns"></div>
 </div>
 
-<!-- レベル -->
 <div id="levelSelect" class="screen">
-  <h2>レベル選択</h2>
-  <button id="lv1">Lv1（ゆっくり）</button>
-  <button id="lv2">Lv2（ふつう）</button>
-  <button id="lv3">Lv3（鬼）</button>
+  <h2>レベル</h2>
+  <button id="lv1">Lv1</button>
+  <button id="lv2">Lv2</button>
+  <button id="lv3">Lv3</button>
 </div>
 
-<!-- ゲーム -->
 <div id="game" class="screen">
   <div id="ui">
-    🎯<span id="score">0</span><br>
-    👉<span id="target"></span><br>
-    <button onclick="backHome()">戻る</button>
+    スコア:<span id="score">0</span><br>
+    ターゲット:<span id="target"></span>
   </div>
 
   <div id="player" class="player"></div>
@@ -138,34 +109,16 @@ button{
   </div>
 </div>
 
-<!-- 図鑑 -->
-<div id="zukanScreen" class="screen">
-  <h2>図鑑</h2>
-  <button onclick="backHome()">戻る</button>
-  <div id="zukan"></div>
-</div>
-
 <script>
 
-// ===== 画面切替 =====
+// ===== 画面 =====
 function show(id){
   document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
   document.getElementById(id).classList.add("active");
-
-  // ★これが重要（毎回ボタン復活）
-  if(id === "levelSelect"){
-    setLevelButtons();
-  }
+  if(id==="levelSelect") setLevelButtons();
 }
 
-// ===== レベルボタン設定 =====
-function setLevelButtons(){
-  document.getElementById("lv1").onclick = ()=>startGame(1);
-  document.getElementById("lv2").onclick = ()=>startGame(2);
-  document.getElementById("lv3").onclick = ()=>startGame(3);
-}
-
-// ===== 学年選択 =====
+// ===== 学年 =====
 function goGrade(){
   let el=document.getElementById("gradeBtns");
   el.innerHTML="";
@@ -181,31 +134,25 @@ function selectGrade(g){
   show("levelSelect");
 }
 
-// ===== ゲーム変数 =====
+// ===== レベル =====
+function setLevelButtons(){
+  lv1.onclick=()=>startGame(1);
+  lv2.onclick=()=>startGame(2);
+  lv3.onclick=()=>startGame(3);
+}
+
+// ===== 変数 =====
 let kanjiData=[];
 let enemies=[];
 let px=200,py=200,dx=0,dy=0;
-let target="";
-let score=0;
+let target="",score=0;
+let speed=2,enemyCount=5;
 
-let speed=2;
-let enemyCount=5;
-
-// ===== ゲーム開始 =====
+// ===== スタート =====
 function startGame(level){
-
-  if(level===1){
-    speed=2;
-    enemyCount=4;
-  }
-  if(level===2){
-    speed=3;
-    enemyCount=6;
-  }
-  if(level===3){
-    speed=4;
-    enemyCount=8;
-  }
+  if(level===1){speed=2;enemyCount=4;}
+  if(level===2){speed=3;enemyCount=6;}
+  if(level===3){speed=4;enemyCount=8;}
 
   fetch(`grade${grade}.json`)
   .then(r=>r.json())
@@ -229,13 +176,14 @@ function spawn(){
     let k=rand();
     let e=document.createElement("div");
 
-    e.classList.add("enemy");
+    e.className="enemy";
     if(k.s>=12) e.classList.add("epic");
 
     e.textContent=k.k;
 
     e.x=Math.random()*innerWidth;
     e.y=Math.random()*innerHeight;
+    e.vx=0; e.vy=0;
     e.data=k;
 
     game.appendChild(e);
@@ -243,73 +191,97 @@ function spawn(){
   }
 
   target=enemies[Math.floor(Math.random()*enemies.length)].data.k;
-  document.getElementById("target").textContent=target;
+  targetEl.textContent=target;
 }
 
-// ===== 操作 =====
-stick.ontouchmove=e=>{
+// ===== スティック =====
+let dragging=false;
+
+stick.addEventListener("mousedown",()=>dragging=true);
+stick.addEventListener("mouseup",()=>{dragging=false;dx=0;dy=0;});
+stick.addEventListener("mousemove",e=>{
+  if(!dragging) return;
+  moveStick(e.clientX,e.clientY);
+});
+
+stick.addEventListener("touchmove",e=>{
   let t=e.touches[0];
+  moveStick(t.clientX,t.clientY);
+});
+
+stick.addEventListener("touchend",()=>{dx=0;dy=0;});
+
+function moveStick(cx,cy){
   let r=stick.getBoundingClientRect();
-  let x=t.clientX-r.left-50;
-  let y=t.clientY-r.top-50;
-  dx=x/10; dy=y/10;
-};
-stick.ontouchend=()=>{dx=0;dy=0;};
+  let x=cx-r.left-50;
+  let y=cy-r.top-50;
 
-// ===== 図鑑 =====
-function save(k){
-  let z=JSON.parse(localStorage.getItem("zukan")||"[]");
-  if(!z.find(x=>x.k===k.k)){
-    z.push(k);
-    localStorage.setItem("zukan",JSON.stringify(z));
-  }
-}
+  let d=Math.sqrt(x*x+y*y);
+  if(d>40){x*=40/d;y*=40/d;}
 
-function showZukan(){
-  let z=JSON.parse(localStorage.getItem("zukan")||"[]");
-  let el=document.getElementById("zukan");
-  el.innerHTML="";
-  z.forEach(d=>{
-    el.innerHTML+=`
-      <div class="card ${d.s>=12?"epicCard":""}">
-        ${d.k} ${d.s}画
-      </div>`;
-  });
-  show("zukanScreen");
+  dx=x/10;dy=y/10;
+
+  stickInner.style.left=(x+30)+"px";
+  stickInner.style.top=(y+30)+"px";
 }
 
 // ===== ループ =====
 function loop(){
-  px+=dx;py+=dy;
+
+  px+=dx; py+=dy;
+
+  // 壁制限
+  px=Math.max(0,Math.min(innerWidth-40,px));
+  py=Math.max(0,Math.min(innerHeight-40,py));
 
   player.style.left=px+"px";
   player.style.top=py+"px";
 
   enemies.forEach(e=>{
+
     let vx=e.x-px;
     let vy=e.y-py;
-    let d=Math.sqrt(vx*vx+vy*vy);
+    let dist=Math.sqrt(vx*vx+vy*vy);
 
-    let sp = speed;
+    let nx=vx/dist;
+    let ny=vy/dist;
 
-    if(e.data.s>=12){
-      sp += 1.2;
+    let sp=speed;
+    if(e.data.s>=12) sp+=1.2;
+
+    // AI
+    if(dist<150){
+      e.vx=nx*sp*1.5;
+      e.vy=ny*sp*1.5;
+    }else if(dist<300){
+      e.vx=nx*sp+(Math.random()-0.5)*2;
+      e.vy=ny*sp+(Math.random()-0.5)*2;
+    }else{
+      if(Math.random()<0.02){
+        e.vx=(Math.random()-0.5)*sp;
+        e.vy=(Math.random()-0.5)*sp;
+      }
     }
 
-    e.x+=vx/d*sp;
-    e.y+=vy/d*sp;
+    e.x+=e.vx;
+    e.y+=e.vy;
+
+    // 壁バウンド
+    if(e.x<=0||e.x>=innerWidth-40) e.vx*=-1;
+    if(e.y<=0||e.y>=innerHeight-40) e.vy*=-1;
+
+    e.x=Math.max(0,Math.min(innerWidth-40,e.x));
+    e.y=Math.max(0,Math.min(innerHeight-40,e.y));
 
     e.style.left=e.x+"px";
     e.style.top=e.y+"px";
 
-    if(d<40){
-      if(e.data.k===target){
-        score++;
-        document.getElementById("score").textContent=score;
-        save(e.data);
-        spawn();
-      }
+    if(dist<40 && e.data.k===target){
+      score++;
+      scoreEl.textContent=score;
+      spawn();
     }
+
   });
 
   requestAnimationFrame(loop);
@@ -317,14 +289,13 @@ function loop(){
 
 // ===== 初期化 =====
 function init(){
+  score=0;
+  scoreEl.textContent=0;
   spawn();
   loop();
 }
 
-function backHome(){
-  location.reload();
-}
-
 </script>
+
 </body>
 </html>
