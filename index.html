@@ -5,25 +5,79 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>漢字鬼ごっこ</title>
 
+<!-- フォント -->
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic&display=swap" rel="stylesheet">
+
 <style>
-body{margin:0;font-family:sans-serif;background:#e0f7fa;}
-.screen{display:none;width:100vw;height:100vh;position:absolute;top:0;left:0;}
+body{
+  margin:0;
+  font-family:"Zen Maru Gothic", sans-serif;
+  background:#e0f7fa;
+  text-align:center;
+}
+
+.screen{display:none;width:100vw;height:100vh;}
 .active{display:block;}
 
-button{padding:10px 20px;margin:10px;font-size:16px;border-radius:10px;border:none;background:#2196f3;color:white;}
+h1{margin-top:50px;}
 
+button{
+  padding:12px 24px;
+  margin:10px;
+  border:none;
+  border-radius:20px;
+  background:#4caf50;
+  color:white;
+  font-size:18px;
+  box-shadow:0 4px 0 #2e7d32;
+}
+button:active{transform:translateY(2px);}
+
+/* ゲーム */
 #game{position:relative;width:100%;height:100%;overflow:hidden;}
-.player{position:absolute;width:40px;height:40px;background:red;border-radius:50%;}
+.player{position:absolute;width:40px;height:40px;background:#ff5252;border-radius:50%;}
 .enemy{position:absolute;width:40px;height:40px;background:white;border-radius:50%;display:flex;align-items:center;justify-content:center;}
-.epic{background:gold;box-shadow:0 0 15px gold;}
+.epic{background:gold;box-shadow:0 0 10px gold;}
 
-#ui{position:absolute;top:10px;left:10px;background:white;padding:10px;border-radius:10px;}
+#ui{position:absolute;top:10px;left:10px;background:white;padding:10px;border-radius:15px;}
 
-#stick{position:absolute;bottom:20px;left:20px;width:100px;height:100px;background:rgba(0,0,0,0.2);border-radius:50%;}
-#stickInner{position:absolute;width:40px;height:40px;background:black;border-radius:50%;left:30px;top:30px;}
+/* スティック */
+#stick{
+  position:absolute;
+  bottom:20px;left:20px;
+  width:120px;height:120px;
+  background:rgba(0,0,0,0.15);
+  border-radius:50%;
+}
+#stickInner{
+  position:absolute;
+  width:50px;height:50px;
+  background:#333;
+  border-radius:50%;
+  left:35px;top:35px;
+  transition:0.1s;
+}
 
-.effect{position:absolute;font-size:30px;animation:pop 0.6s forwards;}
-@keyframes pop{0%{transform:scale(0.5);}100%{transform:scale(2);opacity:0;}}
+/* 図鑑 */
+#zukanList div{
+  background:white;
+  margin:5px;
+  padding:10px;
+  border-radius:10px;
+  display:inline-block;
+  min-width:40px;
+}
+
+/* ファイルボタン */
+.fileBtn{
+  display:inline-block;
+  padding:10px 20px;
+  background:#2196f3;
+  color:white;
+  border-radius:15px;
+  cursor:pointer;
+}
+input[type="file"]{display:none;}
 </style>
 </head>
 
@@ -36,9 +90,9 @@ button{padding:10px 20px;margin:10px;font-size:16px;border-radius:10px;border:no
   <button onclick="openZukan()">図鑑</button>
 </div>
 
-<!-- 学年選択 -->
+<!-- 学年 -->
 <div id="select" class="screen">
-  <h2>学年選択</h2>
+  <h2>学年を選ぶ</h2>
   <button onclick="startGame(1)">1年</button>
   <button onclick="startGame(2)">2年</button>
   <button onclick="startGame(3)">3年</button>
@@ -60,14 +114,21 @@ button{padding:10px 20px;margin:10px;font-size:16px;border-radius:10px;border:no
 <div id="zukan" class="screen">
   <h2>図鑑</h2>
   <div id="zukanList"></div>
-  <button onclick="downloadData()">保存(JSON)</button>
-  <input type="file" onchange="loadData(event)">
+
+  <button onclick="downloadData()">保存</button>
+
+  <label class="fileBtn">
+    読み込む
+    <input type="file" onchange="loadData(event)">
+  </label>
+
+  <br>
   <button onclick="goHome()">戻る</button>
 </div>
 
 <script>
 
-// ===== 画面切替 =====
+// ===== 画面 =====
 function show(id){
   document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
   document.getElementById(id).classList.add("active");
@@ -120,6 +181,7 @@ function spawn(){
   for(let i=0;i<5;i++){
     let k=rand();
     let e=document.createElement("div");
+
     e.className="enemy";
     if(k.s>=12) e.classList.add("epic");
     e.textContent=k.k;
@@ -137,31 +199,36 @@ function spawn(){
   targetEl.textContent=target;
 }
 
-// ===== 操作 =====
+// ===== スティック（中央戻り🔥） =====
 let dragging=false;
+
 stick.onmousedown=()=>dragging=true;
-window.onmouseup=()=>{dragging=false;dx=dy=0;}
+window.onmouseup=()=>resetStick();
+
 window.onmousemove=e=>{
   if(!dragging)return;
-  let r=stick.getBoundingClientRect();
-  let x=e.clientX-r.left-50;
-  let y=e.clientY-r.top-50;
-  let d=Math.sqrt(x*x+y*y);
-  if(d>40){x*=40/d;y*=40/d;}
-  dx=x/10; dy=y/10;
-  stickInner.style.left=(x+30)+"px";
-  stickInner.style.top=(y+30)+"px";
+  moveStick(e.clientX,e.clientY);
 };
 
-// ===== エフェクト =====
-function effect(x,y){
-  let e=document.createElement("div");
-  e.className="effect";
-  e.textContent="+1";
-  e.style.left=x+"px";
-  e.style.top=y+"px";
-  game.appendChild(e);
-  setTimeout(()=>e.remove(),600);
+function moveStick(cx,cy){
+  let r=stick.getBoundingClientRect();
+  let x=cx-r.left-60;
+  let y=cy-r.top-60;
+
+  let d=Math.sqrt(x*x+y*y);
+  if(d>50){x*=50/d;y*=50/d;}
+
+  dx=x/10; dy=y/10;
+
+  stickInner.style.left=(x+35)+"px";
+  stickInner.style.top=(y+35)+"px";
+}
+
+function resetStick(){
+  dragging=false;
+  dx=0; dy=0;
+  stickInner.style.left="35px";
+  stickInner.style.top="35px";
 }
 
 // ===== ループ =====
@@ -186,7 +253,6 @@ function loop(){
     if(dist<40 && e.data.k===target){
       score++;
       scoreEl.textContent=score;
-      effect(e.x,e.y);
 
       if(!found.includes(e.data.k)){
         found.push(e.data.k);
@@ -211,12 +277,12 @@ function renderZukan(){
   });
 }
 
-// ===== 保存 =====
+// ===== 保存（data.json🔥） =====
 function downloadData(){
   let blob=new Blob([JSON.stringify(found)],{type:"application/json"});
   let a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
-  a.download="zukan.json";
+  a.download="data.json";
   a.click();
 }
 
