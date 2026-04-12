@@ -55,42 +55,6 @@ body{margin:0;font-family:sans-serif;}
   background:black;border-radius:50%;
   left:30px;top:30px;
 }
-
-/* エフェクト */
-.effect{
-  position:absolute;
-  pointer-events:none;
-  font-size:30px;
-  animation:pop 0.6s forwards;
-}
-@keyframes pop{
-  0%{transform:scale(0.5);opacity:1;}
-  100%{transform:scale(2);opacity:0;}
-}
-
-.spark{
-  position:absolute;
-  width:6px;height:6px;
-  background:yellow;
-  border-radius:50%;
-  pointer-events:none;
-  animation:spark 0.8s forwards;
-}
-@keyframes spark{
-  100%{transform:translate(var(--x),var(--y));opacity:0;}
-}
-
-.epicFlash{
-  position:absolute;
-  width:100px;height:100px;
-  border-radius:50%;
-  background:radial-gradient(gold, transparent);
-  pointer-events:none;
-  animation:flash 0.5s forwards;
-}
-@keyframes flash{
-  100%{transform:scale(2);opacity:0;}
-}
 </style>
 </head>
 
@@ -111,49 +75,23 @@ body{margin:0;font-family:sans-serif;}
 
 <script>
 
-// ===== 音エンジン（ファイル不要🔥） =====
-const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+// ===== DOM取得（これ超重要🔥） =====
+const game = document.getElementById("game");
+const player = document.getElementById("player");
+const stick = document.getElementById("stick");
+const stickInner = document.getElementById("stickInner");
+const scoreEl = document.getElementById("score");
+const targetEl = document.getElementById("target");
 
-function playTone(freq, duration, type="sine", volume=0.2){
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-
-  osc.type = type;
-  osc.frequency.value = freq;
-  gain.gain.value = volume;
-
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-
-  osc.start();
-  setTimeout(()=>osc.stop(), duration);
-}
-
-// 音再生
-function playSE(type){
-  if(type==="hit"){
-    playTone(600,80,"square",0.2);
-  }
-  if(type==="epic"){
-    playTone(800,80);
-    setTimeout(()=>playTone(1200,100),80);
-    setTimeout(()=>playTone(1600,120),160);
-  }
-}
-
-// 初回クリックで音解放
-document.body.addEventListener("click", ()=>{
-  audioCtx.resume();
-},{once:true});
-
-// ===== 仮データ =====
+// ===== データ =====
 let kanjiData=[
  {k:"森",s:12},{k:"川",s:3},{k:"火",s:4},{k:"龍",s:16}
 ];
 
 let enemies=[];
-let px=200,py=200,dx=0,dy=0;
-let target="",score=0;
+let px=innerWidth/2, py=innerHeight/2;
+let dx=0, dy=0;
+let target="", score=0;
 let speed=2;
 
 // ===== 出現 =====
@@ -174,8 +112,8 @@ function spawn(){
 
     e.textContent=k.k;
 
-    e.x=Math.random()*innerWidth;
-    e.y=Math.random()*innerHeight;
+    e.x=Math.random()*(innerWidth-40);
+    e.y=Math.random()*(innerHeight-40);
     e.vx=0; e.vy=0;
     e.data=k;
 
@@ -191,18 +129,21 @@ function spawn(){
 let dragging=false;
 
 stick.addEventListener("mousedown",()=>dragging=true);
-stick.addEventListener("mouseup",()=>{dragging=false;dx=0;dy=0;});
-stick.addEventListener("mousemove",e=>{
+window.addEventListener("mouseup",()=>{dragging=false;dx=0;dy=0;});
+
+window.addEventListener("mousemove",e=>{
   if(!dragging) return;
   moveStick(e.clientX,e.clientY);
 });
 
-stick.addEventListener("touchmove",e=>{
+stick.addEventListener("touchstart",()=>dragging=true);
+window.addEventListener("touchend",()=>{dragging=false;dx=0;dy=0;});
+
+window.addEventListener("touchmove",e=>{
+  if(!dragging) return;
   let t=e.touches[0];
   moveStick(t.clientX,t.clientY);
 });
-
-stick.addEventListener("touchend",()=>{dx=0;dy=0;});
 
 function moveStick(cx,cy){
   let r=stick.getBoundingClientRect();
@@ -212,72 +153,19 @@ function moveStick(cx,cy){
   let d=Math.sqrt(x*x+y*y);
   if(d>40){x*=40/d;y*=40/d;}
 
-  dx=x/10;dy=y/10;
+  dx=x/10;
+  dy=y/10;
 
   stickInner.style.left=(x+30)+"px";
   stickInner.style.top=(y+30)+"px";
 }
 
-// ===== エフェクト（振動＋音🔥） =====
-function showEffect(x,y,data){
-
-  // 振動
-  if(navigator.vibrate){
-    if(data.s>=12){
-      navigator.vibrate([100,30,100,30,150]);
-    }else{
-      navigator.vibrate(40);
-    }
-  }
-
-  // 音
-  if(data.s>=12){
-    playSE("epic");
-  }else{
-    playSE("hit");
-  }
-
-  // +1
-  let ef=document.createElement("div");
-  ef.className="effect";
-  ef.textContent="+1";
-  ef.style.left=x+"px";
-  ef.style.top=y+"px";
-  game.appendChild(ef);
-  setTimeout(()=>ef.remove(),600);
-
-  // キラキラ
-  for(let i=0;i<8;i++){
-    let s=document.createElement("div");
-    s.className="spark";
-
-    let angle=Math.random()*Math.PI*2;
-    let dist=50+Math.random()*30;
-
-    s.style.left=x+"px";
-    s.style.top=y+"px";
-    s.style.setProperty("--x",Math.cos(angle)*dist+"px");
-    s.style.setProperty("--y",Math.sin(angle)*dist+"px");
-
-    game.appendChild(s);
-    setTimeout(()=>s.remove(),800);
-  }
-
-  // EPIC
-  if(data.s>=12){
-    let f=document.createElement("div");
-    f.className="epicFlash";
-    f.style.left=(x-30)+"px";
-    f.style.top=(y-30)+"px";
-    game.appendChild(f);
-    setTimeout(()=>f.remove(),500);
-  }
-}
-
 // ===== ループ =====
 function loop(){
 
-  px+=dx; py+=dy;
+  px+=dx;
+  py+=dy;
+
   px=Math.max(0,Math.min(innerWidth-40,px));
   py=Math.max(0,Math.min(innerHeight-40,py));
 
@@ -293,16 +181,11 @@ function loop(){
     let ny=vy/dist;
 
     let sp=speed;
-    if(e.data.s>=12) sp+=1.2;
+    if(e.data.s>=12) sp+=1;
 
     if(dist<150){
-      e.vx=nx*sp*1.5;
-      e.vy=ny*sp*1.5;
-    }else{
-      if(Math.random()<0.02){
-        e.vx=(Math.random()-0.5)*sp;
-        e.vy=(Math.random()-0.5)*sp;
-      }
+      e.vx=nx*sp;
+      e.vy=ny*sp;
     }
 
     e.x+=e.vx;
@@ -311,14 +194,10 @@ function loop(){
     if(e.x<=0||e.x>=innerWidth-40) e.vx*=-1;
     if(e.y<=0||e.y>=innerHeight-40) e.vy*=-1;
 
-    e.x=Math.max(0,Math.min(innerWidth-40,e.x));
-    e.y=Math.max(0,Math.min(innerHeight-40,e.y));
-
     e.style.left=e.x+"px";
     e.style.top=e.y+"px";
 
     if(dist<40 && e.data.k===target){
-      showEffect(e.x,e.y,e.data);
       score++;
       scoreEl.textContent=score;
       spawn();
