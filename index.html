@@ -8,29 +8,9 @@
 <style>
 body{margin:0;font-family:sans-serif;}
 
-.screen{display:none;}
-.active{display:flex;}
-
-#home,#gradeSelect,#levelSelect{
-  height:100vh;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-}
-
-button{
-  padding:12px 20px;
-  margin:10px;
-  border:none;
-  border-radius:20px;
-  background:#4caf50;
-  color:white;
-}
-
 #game{
   position:relative;
-  width:100vw;
-  height:100vh;
+  width:100vw;height:100vh;
   background:#e0f7fa;
   overflow:hidden;
 }
@@ -61,6 +41,7 @@ button{
   border-radius:10px;
 }
 
+/* スティック */
 #stick{
   position:absolute;
   bottom:20px;left:20px;
@@ -74,32 +55,51 @@ button{
   background:black;border-radius:50%;
   left:30px;top:30px;
 }
+
+/* エフェクト */
+.effect{
+  position:absolute;
+  pointer-events:none;
+  font-size:30px;
+  animation:pop 0.6s forwards;
+}
+@keyframes pop{
+  0%{transform:scale(0.5);opacity:1;}
+  100%{transform:scale(2);opacity:0;}
+}
+
+.spark{
+  position:absolute;
+  width:6px;height:6px;
+  background:yellow;
+  border-radius:50%;
+  pointer-events:none;
+  animation:spark 0.8s forwards;
+}
+@keyframes spark{
+  100%{transform:translate(var(--x),var(--y));opacity:0;}
+}
+
+.epicFlash{
+  position:absolute;
+  width:100px;height:100px;
+  border-radius:50%;
+  background:radial-gradient(gold, transparent);
+  pointer-events:none;
+  animation:flash 0.5s forwards;
+}
+@keyframes flash{
+  100%{transform:scale(2);opacity:0;}
+}
 </style>
 </head>
 
 <body>
 
-<div id="home" class="screen active">
-  <h1>漢字鬼ごっこ</h1>
-  <button onclick="goGrade()">スタート</button>
-</div>
-
-<div id="gradeSelect" class="screen">
-  <h2>学年</h2>
-  <div id="gradeBtns"></div>
-</div>
-
-<div id="levelSelect" class="screen">
-  <h2>レベル</h2>
-  <button id="lv1">Lv1</button>
-  <button id="lv2">Lv2</button>
-  <button id="lv3">Lv3</button>
-</div>
-
-<div id="game" class="screen">
+<div id="game">
   <div id="ui">
     スコア:<span id="score">0</span><br>
-    ターゲット:<span id="target"></span>
+    👉<span id="target"></span>
   </div>
 
   <div id="player" class="player"></div>
@@ -111,57 +111,50 @@ button{
 
 <script>
 
-// ===== 画面 =====
-function show(id){
-  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
-  document.getElementById(id).classList.add("active");
-  if(id==="levelSelect") setLevelButtons();
+// ===== 音エンジン（ファイル不要🔥） =====
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playTone(freq, duration, type="sine", volume=0.2){
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.value = volume;
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start();
+  setTimeout(()=>osc.stop(), duration);
 }
 
-// ===== 学年 =====
-function goGrade(){
-  let el=document.getElementById("gradeBtns");
-  el.innerHTML="";
-  for(let i=1;i<=6;i++){
-    el.innerHTML+=`<button onclick="selectGrade(${i})">小${i}</button>`;
+// 音再生
+function playSE(type){
+  if(type==="hit"){
+    playTone(600,80,"square",0.2);
   }
-  show("gradeSelect");
+  if(type==="epic"){
+    playTone(800,80);
+    setTimeout(()=>playTone(1200,100),80);
+    setTimeout(()=>playTone(1600,120),160);
+  }
 }
 
-let grade=1;
-function selectGrade(g){
-  grade=g;
-  show("levelSelect");
-}
+// 初回クリックで音解放
+document.body.addEventListener("click", ()=>{
+  audioCtx.resume();
+},{once:true});
 
-// ===== レベル =====
-function setLevelButtons(){
-  lv1.onclick=()=>startGame(1);
-  lv2.onclick=()=>startGame(2);
-  lv3.onclick=()=>startGame(3);
-}
+// ===== 仮データ =====
+let kanjiData=[
+ {k:"森",s:12},{k:"川",s:3},{k:"火",s:4},{k:"龍",s:16}
+];
 
-// ===== 変数 =====
-let kanjiData=[];
 let enemies=[];
 let px=200,py=200,dx=0,dy=0;
 let target="",score=0;
-let speed=2,enemyCount=5;
-
-// ===== スタート =====
-function startGame(level){
-  if(level===1){speed=2;enemyCount=4;}
-  if(level===2){speed=3;enemyCount=6;}
-  if(level===3){speed=4;enemyCount=8;}
-
-  fetch(`grade${grade}.json`)
-  .then(r=>r.json())
-  .then(d=>{
-    kanjiData=d;
-    show("game");
-    init();
-  });
-}
+let speed=2;
 
 // ===== 出現 =====
 function rand(){
@@ -172,7 +165,7 @@ function spawn(){
   enemies.forEach(e=>e.remove());
   enemies=[];
 
-  for(let i=0;i<enemyCount;i++){
+  for(let i=0;i<5;i++){
     let k=rand();
     let e=document.createElement("div");
 
@@ -225,12 +218,66 @@ function moveStick(cx,cy){
   stickInner.style.top=(y+30)+"px";
 }
 
+// ===== エフェクト（振動＋音🔥） =====
+function showEffect(x,y,data){
+
+  // 振動
+  if(navigator.vibrate){
+    if(data.s>=12){
+      navigator.vibrate([100,30,100,30,150]);
+    }else{
+      navigator.vibrate(40);
+    }
+  }
+
+  // 音
+  if(data.s>=12){
+    playSE("epic");
+  }else{
+    playSE("hit");
+  }
+
+  // +1
+  let ef=document.createElement("div");
+  ef.className="effect";
+  ef.textContent="+1";
+  ef.style.left=x+"px";
+  ef.style.top=y+"px";
+  game.appendChild(ef);
+  setTimeout(()=>ef.remove(),600);
+
+  // キラキラ
+  for(let i=0;i<8;i++){
+    let s=document.createElement("div");
+    s.className="spark";
+
+    let angle=Math.random()*Math.PI*2;
+    let dist=50+Math.random()*30;
+
+    s.style.left=x+"px";
+    s.style.top=y+"px";
+    s.style.setProperty("--x",Math.cos(angle)*dist+"px");
+    s.style.setProperty("--y",Math.sin(angle)*dist+"px");
+
+    game.appendChild(s);
+    setTimeout(()=>s.remove(),800);
+  }
+
+  // EPIC
+  if(data.s>=12){
+    let f=document.createElement("div");
+    f.className="epicFlash";
+    f.style.left=(x-30)+"px";
+    f.style.top=(y-30)+"px";
+    game.appendChild(f);
+    setTimeout(()=>f.remove(),500);
+  }
+}
+
 // ===== ループ =====
 function loop(){
 
   px+=dx; py+=dy;
-
-  // 壁制限
   px=Math.max(0,Math.min(innerWidth-40,px));
   py=Math.max(0,Math.min(innerHeight-40,py));
 
@@ -238,7 +285,6 @@ function loop(){
   player.style.top=py+"px";
 
   enemies.forEach(e=>{
-
     let vx=e.x-px;
     let vy=e.y-py;
     let dist=Math.sqrt(vx*vx+vy*vy);
@@ -249,13 +295,9 @@ function loop(){
     let sp=speed;
     if(e.data.s>=12) sp+=1.2;
 
-    // AI
     if(dist<150){
       e.vx=nx*sp*1.5;
       e.vy=ny*sp*1.5;
-    }else if(dist<300){
-      e.vx=nx*sp+(Math.random()-0.5)*2;
-      e.vy=ny*sp+(Math.random()-0.5)*2;
     }else{
       if(Math.random()<0.02){
         e.vx=(Math.random()-0.5)*sp;
@@ -266,7 +308,6 @@ function loop(){
     e.x+=e.vx;
     e.y+=e.vy;
 
-    // 壁バウンド
     if(e.x<=0||e.x>=innerWidth-40) e.vx*=-1;
     if(e.y<=0||e.y>=innerHeight-40) e.vy*=-1;
 
@@ -277,25 +318,20 @@ function loop(){
     e.style.top=e.y+"px";
 
     if(dist<40 && e.data.k===target){
+      showEffect(e.x,e.y,e.data);
       score++;
       scoreEl.textContent=score;
       spawn();
     }
-
   });
 
   requestAnimationFrame(loop);
 }
 
 // ===== 初期化 =====
-function init(){
-  score=0;
-  scoreEl.textContent=0;
-  spawn();
-  loop();
-}
+spawn();
+loop();
 
 </script>
-
 </body>
 </html>
