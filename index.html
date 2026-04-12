@@ -6,98 +6,112 @@
 <title>漢字鬼ごっこ</title>
 
 <style>
-body{margin:0;font-family:sans-serif;}
+body{margin:0;font-family:sans-serif;background:#e0f7fa;}
+.screen{display:none;width:100vw;height:100vh;position:absolute;top:0;left:0;}
+.active{display:block;}
 
-#game{
-  position:relative;
-  width:100vw;height:100vh;
-  background:#e0f7fa;
-  overflow:hidden;
-}
+button{padding:10px 20px;margin:10px;font-size:16px;border-radius:10px;border:none;background:#2196f3;color:white;}
 
-.player{
-  position:absolute;
-  width:40px;height:40px;
-  background:red;border-radius:50%;
-}
+#game{position:relative;width:100%;height:100%;overflow:hidden;}
+.player{position:absolute;width:40px;height:40px;background:red;border-radius:50%;}
+.enemy{position:absolute;width:40px;height:40px;background:white;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+.epic{background:gold;box-shadow:0 0 15px gold;}
 
-.enemy{
-  position:absolute;
-  width:40px;height:40px;
-  background:white;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;
-}
+#ui{position:absolute;top:10px;left:10px;background:white;padding:10px;border-radius:10px;}
 
-.epic{
-  background:gold;
-  box-shadow:0 0 15px gold;
-}
+#stick{position:absolute;bottom:20px;left:20px;width:100px;height:100px;background:rgba(0,0,0,0.2);border-radius:50%;}
+#stickInner{position:absolute;width:40px;height:40px;background:black;border-radius:50%;left:30px;top:30px;}
 
-#ui{
-  position:absolute;
-  top:10px;left:10px;
-  background:white;
-  padding:10px;
-  border-radius:10px;
-}
-
-/* スティック */
-#stick{
-  position:absolute;
-  bottom:20px;left:20px;
-  width:100px;height:100px;
-  background:rgba(0,0,0,0.2);
-  border-radius:50%;
-}
-#stickInner{
-  position:absolute;
-  width:40px;height:40px;
-  background:black;border-radius:50%;
-  left:30px;top:30px;
-}
+.effect{position:absolute;font-size:30px;animation:pop 0.6s forwards;}
+@keyframes pop{0%{transform:scale(0.5);}100%{transform:scale(2);opacity:0;}}
 </style>
 </head>
 
 <body>
 
-<div id="game">
-  <div id="ui">
-    スコア:<span id="score">0</span><br>
-    👉<span id="target"></span>
-  </div>
+<!-- ホーム -->
+<div id="home" class="screen active">
+  <h1>漢字鬼ごっこ</h1>
+  <button onclick="goSelect()">ゲーム開始</button>
+  <button onclick="openZukan()">図鑑</button>
+</div>
 
-  <div id="player" class="player"></div>
+<!-- 学年選択 -->
+<div id="select" class="screen">
+  <h2>学年選択</h2>
+  <button onclick="startGame(1)">1年</button>
+  <button onclick="startGame(2)">2年</button>
+  <button onclick="startGame(3)">3年</button>
+  <button onclick="startGame(4)">4年</button>
+  <button onclick="startGame(5)">5年</button>
+  <button onclick="startGame(6)">6年</button>
+</div>
 
-  <div id="stick">
-    <div id="stickInner"></div>
+<!-- ゲーム -->
+<div id="gameScreen" class="screen">
+  <div id="game">
+    <div id="ui">スコア:<span id="score">0</span><br>👉<span id="target"></span></div>
+    <div id="player" class="player"></div>
+    <div id="stick"><div id="stickInner"></div></div>
   </div>
+</div>
+
+<!-- 図鑑 -->
+<div id="zukan" class="screen">
+  <h2>図鑑</h2>
+  <div id="zukanList"></div>
+  <button onclick="downloadData()">保存(JSON)</button>
+  <input type="file" onchange="loadData(event)">
+  <button onclick="goHome()">戻る</button>
 </div>
 
 <script>
 
-// ===== DOM取得（これ超重要🔥） =====
-const game = document.getElementById("game");
-const player = document.getElementById("player");
-const stick = document.getElementById("stick");
-const stickInner = document.getElementById("stickInner");
-const scoreEl = document.getElementById("score");
-const targetEl = document.getElementById("target");
+// ===== 画面切替 =====
+function show(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+function goSelect(){show("select")}
+function goHome(){show("home")}
+function openZukan(){show("zukan");renderZukan();}
 
 // ===== データ =====
-let kanjiData=[
- {k:"森",s:12},{k:"川",s:3},{k:"火",s:4},{k:"龍",s:16}
-];
+let kanjiData=[];
+let found=JSON.parse(localStorage.getItem("found")||"[]");
 
-let enemies=[];
-let px=innerWidth/2, py=innerHeight/2;
-let dx=0, dy=0;
-let target="", score=0;
-let speed=2;
-
-// ===== 出現 =====
-function rand(){
-  return kanjiData[Math.floor(Math.random()*kanjiData.length)];
+// ===== JSON読み込み =====
+function startGame(g){
+  fetch("grade"+g+".json")
+  .then(r=>r.json())
+  .then(data=>{
+    kanjiData=data;
+    show("gameScreen");
+    initGame();
+  });
 }
+
+// ===== ゲーム =====
+let enemies=[];
+let px,py,dx=0,dy=0;
+let target="",score=0;
+
+const player=document.getElementById("player");
+const stick=document.getElementById("stick");
+const stickInner=document.getElementById("stickInner");
+const scoreEl=document.getElementById("score");
+const targetEl=document.getElementById("target");
+const game=document.getElementById("game");
+
+function initGame(){
+  px=innerWidth/2;
+  py=innerHeight/2;
+  score=0;
+  spawn();
+  loop();
+}
+
+function rand(){return kanjiData[Math.floor(Math.random()*kanjiData.length)];}
 
 function spawn(){
   enemies.forEach(e=>e.remove());
@@ -106,10 +120,8 @@ function spawn(){
   for(let i=0;i<5;i++){
     let k=rand();
     let e=document.createElement("div");
-
     e.className="enemy";
     if(k.s>=12) e.classList.add("epic");
-
     e.textContent=k.k;
 
     e.x=Math.random()*(innerWidth-40);
@@ -125,81 +137,62 @@ function spawn(){
   targetEl.textContent=target;
 }
 
-// ===== スティック =====
+// ===== 操作 =====
 let dragging=false;
-
-stick.addEventListener("mousedown",()=>dragging=true);
-window.addEventListener("mouseup",()=>{dragging=false;dx=0;dy=0;});
-
-window.addEventListener("mousemove",e=>{
-  if(!dragging) return;
-  moveStick(e.clientX,e.clientY);
-});
-
-stick.addEventListener("touchstart",()=>dragging=true);
-window.addEventListener("touchend",()=>{dragging=false;dx=0;dy=0;});
-
-window.addEventListener("touchmove",e=>{
-  if(!dragging) return;
-  let t=e.touches[0];
-  moveStick(t.clientX,t.clientY);
-});
-
-function moveStick(cx,cy){
+stick.onmousedown=()=>dragging=true;
+window.onmouseup=()=>{dragging=false;dx=dy=0;}
+window.onmousemove=e=>{
+  if(!dragging)return;
   let r=stick.getBoundingClientRect();
-  let x=cx-r.left-50;
-  let y=cy-r.top-50;
-
+  let x=e.clientX-r.left-50;
+  let y=e.clientY-r.top-50;
   let d=Math.sqrt(x*x+y*y);
   if(d>40){x*=40/d;y*=40/d;}
-
-  dx=x/10;
-  dy=y/10;
-
+  dx=x/10; dy=y/10;
   stickInner.style.left=(x+30)+"px";
   stickInner.style.top=(y+30)+"px";
+};
+
+// ===== エフェクト =====
+function effect(x,y){
+  let e=document.createElement("div");
+  e.className="effect";
+  e.textContent="+1";
+  e.style.left=x+"px";
+  e.style.top=y+"px";
+  game.appendChild(e);
+  setTimeout(()=>e.remove(),600);
 }
 
 // ===== ループ =====
 function loop(){
-
-  px+=dx;
-  py+=dy;
-
-  px=Math.max(0,Math.min(innerWidth-40,px));
-  py=Math.max(0,Math.min(innerHeight-40,py));
-
+  px+=dx; py+=dy;
   player.style.left=px+"px";
   player.style.top=py+"px";
 
   enemies.forEach(e=>{
-    let vx=e.x-px;
-    let vy=e.y-py;
+    let vx=e.x-px,vy=e.y-py;
     let dist=Math.sqrt(vx*vx+vy*vy);
 
-    let nx=vx/dist;
-    let ny=vy/dist;
-
-    let sp=speed;
-    if(e.data.s>=12) sp+=1;
-
     if(dist<150){
-      e.vx=nx*sp;
-      e.vy=ny*sp;
+      e.vx=vx/dist*2;
+      e.vy=vy/dist*2;
     }
 
-    e.x+=e.vx;
-    e.y+=e.vy;
-
-    if(e.x<=0||e.x>=innerWidth-40) e.vx*=-1;
-    if(e.y<=0||e.y>=innerHeight-40) e.vy*=-1;
-
+    e.x+=e.vx; e.y+=e.vy;
     e.style.left=e.x+"px";
     e.style.top=e.y+"px";
 
     if(dist<40 && e.data.k===target){
       score++;
       scoreEl.textContent=score;
+      effect(e.x,e.y);
+
+      if(!found.includes(e.data.k)){
+        found.push(e.data.k);
+        localStorage.setItem("found",JSON.stringify(found));
+      }
+
       spawn();
     }
   });
@@ -207,9 +200,37 @@ function loop(){
   requestAnimationFrame(loop);
 }
 
-// ===== 初期化 =====
-spawn();
-loop();
+// ===== 図鑑 =====
+function renderZukan(){
+  let z=document.getElementById("zukanList");
+  z.innerHTML="";
+  found.forEach(k=>{
+    let d=document.createElement("div");
+    d.textContent=k;
+    z.appendChild(d);
+  });
+}
+
+// ===== 保存 =====
+function downloadData(){
+  let blob=new Blob([JSON.stringify(found)],{type:"application/json"});
+  let a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="zukan.json";
+  a.click();
+}
+
+// ===== 読み込み =====
+function loadData(e){
+  let file=e.target.files[0];
+  let reader=new FileReader();
+  reader.onload=()=>{
+    found=JSON.parse(reader.result);
+    localStorage.setItem("found",JSON.stringify(found));
+    renderZukan();
+  };
+  reader.readAsText(file);
+}
 
 </script>
 </body>
