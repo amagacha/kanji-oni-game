@@ -12,12 +12,32 @@ body{
   margin:0;
   font-family:"Zen Maru Gothic", sans-serif;
   background:#e0f7fa;
+  text-align:center;
 }
 
-#game{
-  position:relative;
+.screen{
+  display:none;
   width:100vw;
   height:100vh;
+}
+
+.active{display:block;}
+
+button{
+  padding:12px 24px;
+  margin:10px;
+  border:none;
+  border-radius:20px;
+  background:#4caf50;
+  color:white;
+  font-size:18px;
+}
+
+/* ゲーム */
+#game{
+  position:relative;
+  width:100%;
+  height:100%;
   overflow:hidden;
 }
 
@@ -34,6 +54,7 @@ body{
   display:flex;align-items:center;justify-content:center;
 }
 
+/* UI */
 #ui{
   position:absolute;
   top:10px;left:10px;
@@ -42,48 +63,73 @@ body{
   border-radius:10px;
 }
 
+/* スティック（画面サイズ対応🔥） */
 #stick{
   position:absolute;
-  bottom:20px;left:20px;
-  width:120px;height:120px;
+  bottom:5%;
+  left:5%;
+  width:20vw;
+  height:20vw;
+  max-width:120px;
+  max-height:120px;
   background:rgba(0,0,0,0.2);
   border-radius:50%;
 }
 
 #stickInner{
   position:absolute;
-  width:50px;height:50px;
+  width:40%;
+  height:40%;
   background:black;
   border-radius:50%;
-  left:35px;top:35px;
+  left:30%;
+  top:30%;
+  transition:0.1s;
 }
 </style>
 </head>
 
 <body>
 
-<div id="game">
-  <div id="ui">
-    スコア:<span id="score">0</span><br>
-    👉<span id="target"></span>
-  </div>
+<!-- ホーム -->
+<div id="home" class="screen active">
+  <h1>漢字鬼ごっこ</h1>
+  <button onclick="goSelect()">ゲーム開始</button>
+</div>
 
-  <div id="player" class="player"></div>
+<!-- 学年 -->
+<div id="select" class="screen">
+  <h2>学年選択</h2>
+  <button onclick="startGame()">スタート</button>
+  <br>
+  <button onclick="goHome()">戻る</button>
+</div>
 
-  <div id="stick">
-    <div id="stickInner"></div>
+<!-- ゲーム -->
+<div id="gameScreen" class="screen">
+  <div id="game">
+    <div id="ui">
+      スコア:<span id="score">0</span><br>
+      👉<span id="target"></span>
+    </div>
+
+    <div id="player" class="player"></div>
+
+    <div id="stick">
+      <div id="stickInner"></div>
+    </div>
   </div>
 </div>
 
 <script>
 
-// ===== DOM =====
-const game = document.getElementById("game");
-const player = document.getElementById("player");
-const stick = document.getElementById("stick");
-const stickInner = document.getElementById("stickInner");
-const scoreEl = document.getElementById("score");
-const targetEl = document.getElementById("target");
+// ===== 画面切替 =====
+function show(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+function goSelect(){show("select")}
+function goHome(){show("home")}
 
 // ===== データ =====
 let kanjiData=[
@@ -91,13 +137,32 @@ let kanjiData=[
 ];
 
 let enemies=[];
-let px=200,py=200,dx=0,dy=0;
+let px,py,dx=0,dy=0;
 let target="",score=0;
 
-// ===== サイズ取得 =====
+const player=document.getElementById("player");
+const stick=document.getElementById("stick");
+const stickInner=document.getElementById("stickInner");
+const scoreEl=document.getElementById("score");
+const targetEl=document.getElementById("target");
+const game=document.getElementById("game");
+
+// ===== サイズ =====
 function getGameSize(){
-  const r = game.getBoundingClientRect();
+  const r=game.getBoundingClientRect();
   return {w:r.width,h:r.height};
+}
+
+// ===== ゲーム開始 =====
+function startGame(){
+  show("gameScreen");
+
+  let size=getGameSize();
+  px=size.w/2;
+  py=size.h/2;
+
+  score=0;
+  spawn();
 }
 
 // ===== 出現 =====
@@ -131,11 +196,13 @@ function spawn(){
   targetEl.textContent=target;
 }
 
-// ===== スティック（完全版🔥） =====
+// ===== スティック（中央戻る🔥） =====
 let dragging=false;
 
 stick.addEventListener("pointerdown",()=>dragging=true);
+
 window.addEventListener("pointerup",resetStick);
+window.addEventListener("pointercancel",resetStick);
 
 window.addEventListener("pointermove",e=>{
   if(!dragging)return;
@@ -149,25 +216,27 @@ function moveStick(cx,cy){
   let y=cy-(r.top+r.height/2);
 
   let d=Math.sqrt(x*x+y*y);
-  let max=50;
+  let max=r.width*0.4;
 
   if(d>max){
     x*=max/d;
     y*=max/d;
   }
 
-  dx=x/10;
-  dy=y/10;
+  dx=x/15;
+  dy=y/15;
 
-  stickInner.style.left=(x+r.width/2-25)+"px";
-  stickInner.style.top =(y+r.height/2-25)+"px";
+  stickInner.style.left=(x+r.width/2 - r.width*0.2)+"px";
+  stickInner.style.top =(y+r.height/2 - r.height*0.2)+"px";
 }
 
 function resetStick(){
   dragging=false;
   dx=0;dy=0;
-  stickInner.style.left="35px";
-  stickInner.style.top="35px";
+
+  // 中央戻る🔥
+  stickInner.style.left="30%";
+  stickInner.style.top="30%";
 }
 
 // ===== ループ =====
@@ -178,7 +247,6 @@ function loop(){
   px+=dx;
   py+=dy;
 
-  // プレイヤー制限
   px=Math.max(0,Math.min(size.w-40,px));
   py=Math.max(0,Math.min(size.h-40,py));
 
@@ -198,7 +266,6 @@ function loop(){
     e.x+=e.vx;
     e.y+=e.vy;
 
-    // 敵制限
     if(e.x<=0||e.x>=size.w-40)e.vx*=-1;
     if(e.y<=0||e.y>=size.h-40)e.vy*=-1;
 
@@ -218,8 +285,7 @@ function loop(){
   requestAnimationFrame(loop);
 }
 
-// ===== 初期化 =====
-spawn();
+// ループ開始（常に回す）
 loop();
 
 </script>
